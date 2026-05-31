@@ -1,0 +1,200 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String    @map("password_hash")
+  role         String    @default("CASHIER")
+  fullName     String    @map("full_name")
+  phone        String?
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLogin    DateTime? @map("last_login")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  sales          Sale[]
+  stockMovements StockMovement[]
+  purchaseOrders PurchaseOrder[] @relation("CreatedBy")
+  auditLogs      AuditLog[]
+
+  @@map("users")
+}
+
+model Category {
+  id          String    @id @default(uuid())
+  name        String
+  description String?
+  parentId    String?   @map("parent_id")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  parent   Category?  @relation("CategoryToCategory", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryToCategory")
+  products Product[]
+
+  @@map("categories")
+}
+
+model Product {
+  id               String   @id @default(uuid())
+  barcode          String   @unique
+  sku              String   @unique
+  name             String
+  description      String?
+  categoryId       String?  @map("category_id")
+  unitPrice        Decimal  @map("unit_price")
+  costPrice        Decimal  @map("cost_price")
+  quantity         Int      @default(0)
+  minStockLevel    Int?     @default(10) @map("min_stock_level")
+  maxStockLevel    Int?     @default(100) @map("max_stock_level")
+  unitOfMeasure    String?  @default("pieces") @map("unit_of_measure")
+  isActive         Boolean  @default(true) @map("is_active")
+  supplierId       String?  @map("supplier_id")
+  location         String?
+  aviationSpecific String?  @map("aviation_specific")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  category       Category?       @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  supplier       Supplier?       @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  saleItems      SaleItem[]
+  stockMovements StockMovement[]
+
+  @@map("products")
+}
+
+model Supplier {
+  id            String   @id @default(uuid())
+  name          String
+  contactPerson String?  @map("contact_person")
+  phone         String?
+  email         String?
+  address       String?
+  taxId         String?  @map("tax_id")
+  paymentTerms  String?  @map("payment_terms")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  products       Product[]
+  purchaseOrders PurchaseOrder[]
+
+  @@map("suppliers")
+}
+
+model Sale {
+  id             String   @id @default(uuid())
+  receiptNumber  String   @unique @map("receipt_number")
+  userId         String   @map("user_id")
+  subtotal       Decimal
+  taxAmount      Decimal? @default(0) @map("tax_amount")
+  totalAmount    Decimal  @map("total_amount")
+  paymentMethod  String?  @map("payment_method")
+  amountTendered Decimal? @map("amount_tendered")
+  changeGiven    Decimal? @map("change_given")
+  status         String?  @default("COMPLETED")
+  notes          String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  user  User       @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items SaleItem[]
+
+  @@index([createdAt], name: "idx_sales_date")
+  @@index([userId], name: "idx_sales_user")
+  @@map("sales")
+}
+
+model SaleItem {
+  id         String   @id @default(uuid())
+  saleId     String   @map("sale_id")
+  productId  String?  @map("product_id")
+  quantity   Int
+  unitPrice  Decimal  @map("unit_price")
+  totalPrice Decimal  @map("total_price")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  sale    Sale     @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@map("sale_items")
+}
+
+model StockMovement {
+  id               String   @id @default(uuid())
+  productId        String   @map("product_id")
+  movementType     String   @map("movement_type")
+  quantityChange   Int      @map("quantity_change")
+  previousQuantity Int      @map("previous_quantity")
+  newQuantity      Int      @map("new_quantity")
+  referenceId      String?  @map("reference_id")
+  reason           String?
+  userId           String?  @map("user_id")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+  user    User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("stock_movements")
+}
+
+model PurchaseOrder {
+  id           String    @id @default(uuid())
+  orderNumber  String    @unique @map("order_number")
+  supplierId   String?   @map("supplier_id")
+  status       String?   @default("PENDING")
+  totalAmount  Decimal?  @map("total_amount")
+  deliveryDate DateTime? @map("delivery_date")
+  notes        String?
+  createdBy    String?   @map("created_by")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+
+  supplier Supplier? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  user     User?     @relation("CreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
+
+  @@map("purchase_orders")
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  userId     String?  @map("user_id")
+  action     String
+  entityType String?  @map("entity_type")
+  entityId   String?  @map("entity_id")
+  oldValues  String?  @map("old_values")
+  newValues  String?  @map("new_values")
+  ipAddress  String?  @map("ip_address")
+  userAgent  String?  @map("user_agent")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("audit_logs")
+}
+
+model SystemSetting {
+  id          String   @id @default(uuid())
+  storeName   String   @default("Smile Enterprise") @map("store_name")
+  storeId     String   @default("SM-LUSAKA-01") @map("store_id")
+  address     String?
+  phone       String?
+  email       String?
+  tpin        String?
+  vatEnabled  Boolean  @default(false) @map("vat_enabled")
+  taxRate     Decimal  @default(16.0) @map("tax_rate")
+  currency    String   @default("ZMW")
+  timezone    String   @default("Africa/Lusaka")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("system_settings")
+}

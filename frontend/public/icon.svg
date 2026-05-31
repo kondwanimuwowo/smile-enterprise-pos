@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#10B981"/>
+      <stop offset="100%" style="stop-color:#059669"/>
+    </linearGradient>
+  </defs>
+  <!-- Background -->
+  <rect width="256" height="256" rx="48" fill="url(#bg)"/>
+  <!-- Shopping Cart -->
+  <g fill="none" stroke="white" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Cart body -->
+    <path d="M56 72h20l24 88h80l20-60H88"/>
+    <!-- Cart basket -->
+    <rect x="88" y="120" width="72" height="40" rx="4" fill="white" fill-opacity="0.2"/>
+  </g>
+  <!-- Wheels -->
+  <circle cx="108" cy="192" r="16" fill="white"/>
+  <circle cx="172" cy="192" r="16" fill="white"/>
+</svg>

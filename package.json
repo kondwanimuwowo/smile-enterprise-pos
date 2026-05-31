@@ -1,0 +1,64 @@
+{
+  "name": "smile-enterprise-pos",
+  "version": "1.0.0",
+  "description": "Offline Desktop POS System",
+  "main": "electron/main.js",
+  "scripts": {
+    "postinstall": "cd frontend && npm install && cd ../backend && npm install",
+    "start": "electron .",
+    "dev": "concurrently \"npm run dev:backend\" \"npm run dev:frontend\" \"wait-on http://localhost:5173 && electron .\"",
+    "dev:backend": "cd backend && npm run dev",
+    "dev:frontend": "cd frontend && npm run dev",
+    "build:backend": "cd backend && npm run build",
+    "build:frontend": "cd frontend && npm run build",
+    "dist": "npm run build:backend && electron-builder",
+    "pack": "electron-builder --dir"
+  },
+  "build": {
+    "asar": false,
+    "npmRebuild": false,
+    "appId": "com.smileenterprise.pos",
+    "productName": "Smile Enterprise POS",
+    "files": [
+      "electron/**/*",
+      "backend/dist/**/*",
+      "backend/package.json",
+      "backend/node_modules/**/*",
+      "backend/prisma/**/*",
+      "backend/.env",
+      "frontend/dist/**/*",
+      "node_modules/**/*"
+    ],
+    "asarUnpack": [
+      "**/.prisma/**",
+      "**/*.node",
+      "backend/prisma/data/**"
+    ],
+    "directories": {
+      "output": "dist-electron"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "frontend/public/icon.ico",
+      "forceCodeSigning": false,
+      "verifyUpdateCodeSignature": false
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    }
+  },
+  "keywords": [],
+  "author": "Smile Enterprise",
+  "license": "ISC",
+  "devDependencies": {
+    "concurrently": "^9.2.1",
+    "cross-env": "^10.1.0",
+    "electron": "^40.1.0",
+    "electron-builder": "^26.7.0",
+    "wait-on": "^9.0.3"
+  },
+  "dependencies": {
+    "electron-is-dev": "^3.0.1"
+  }
+}
