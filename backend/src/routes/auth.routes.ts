@@ -3,6 +3,7 @@ import { AuthService } from '../services/auth.service';
 import { authenticate, authorize } from '../middleware/auth.middleware';
 import { validate } from '../middleware/validate';
 import { loginSchema, registerSchema } from '../schemas/auth.schema';
+import { writeAuditLog } from '../utils/audit';
 
 const router = Router();
 const authService = new AuthService();
@@ -77,6 +78,15 @@ router.post('/login', validate(loginSchema), async (req, res) => {
         const result = await authService.login({ email, password });
         recordSuccess(key);
 
+        writeAuditLog({
+            userId: result.user.id,
+            action: 'LOGIN_SUCCESS',
+            entityType: 'USER',
+            entityId: result.user.id,
+            ipAddress: req.ip,
+            userAgent: req.get('user-agent'),
+        });
+
         res.json({
             success: true,
             message: 'Login successful',
@@ -85,12 +95,18 @@ router.post('/login', validate(loginSchema), async (req, res) => {
     } catch (error: any) {
         if (req.body?.email) {
             recordFailure(req.body.email.toLowerCase());
+            writeAuditLog({
+                action: 'LOGIN_FAILED',
+                entityType: 'USER',
+                newValues: { email: req.body.email },
+                ipAddress: req.ip,
+                userAgent: req.get('user-agent'),
+            });
         }
         res.status(401).json({
             success: false,
             message: error.message
         });
-        console.error('Auth login error:', error);
     }
 });
 

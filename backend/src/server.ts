@@ -1,7 +1,9 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import morgan from 'morgan';
 import dotenv from 'dotenv';
+import { prisma } from './lib/prisma';
 
 // Import routes
 import authRoutes from './routes/auth.routes';
@@ -23,6 +25,7 @@ app.use(helmet());
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(morgan('short'));
 
 // Routes
 app.use('/api/auth', authRoutes);
@@ -35,7 +38,7 @@ app.use('/api/hardware', hardwareRoutes);
 app.use('/api/categories', categoryRoutes);
 
 // Health check
-app.get('/api/health', (req, res) => {
+app.get('/api/health', (_req, res) => {
     res.json({
         status: 'healthy',
         service: 'Smile Enterprise Inventory API',
@@ -44,7 +47,7 @@ app.get('/api/health', (req, res) => {
 });
 
 // 404 handler
-app.use((req, res) => {
+app.use((_req, res) => {
     res.status(404).json({
         success: false,
         message: 'Route not found'
@@ -52,8 +55,8 @@ app.use((req, res) => {
 });
 
 // Error handling middleware
-app.use((err: any, req: express.Request, res: express.Response, next: express.NextFunction) => {
-    console.error(err.stack);
+app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+    console.error('[server] unhandled error:', err.stack ?? err);
     res.status(500).json({
         success: false,
         message: 'Internal server error',
@@ -63,11 +66,11 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
 
 // Global error handlers to prevent silent crashes
 process.on('uncaughtException', (err) => {
-    console.error('UNCAUGHT EXCEPTION:', err);
+    console.error('[server] UNCAUGHT EXCEPTION:', err);
 });
 
-process.on('unhandledRejection', (reason, promise) => {
-    console.error('UNHANDLED REJECTION at:', promise, 'reason:', reason);
+process.on('unhandledRejection', (reason) => {
+    console.error('[server] UNHANDLED REJECTION:', reason);
 });
 
 // Start server
@@ -81,8 +84,27 @@ const server = app.listen(PORT, () => {
 });
 
 server.on('error', (err) => {
-    console.error('SERVER ERROR:', err);
+    console.error('[server] error:', err);
 });
 
-// Keep process alive (prevents immediate exit in some environments)
+// Graceful shutdown — close HTTP server first, then DB connection
+async function shutdown(signal: string) {
+    console.log(`[server] ${signal} received — shutting down gracefully`);
+    server.close(async () => {
+        await prisma.$disconnect();
+        console.log('[server] shutdown complete');
+        process.exit(0);
+    });
+
+    // Force-exit if shutdown takes longer than 10 s
+    setTimeout(() => {
+        console.error('[server] forced shutdown after timeout');
+        process.exit(1);
+    }, 10_000).unref();
+}
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+
+// Keep process alive in Electron (prevents immediate exit in some environments)
 process.stdin.resume();

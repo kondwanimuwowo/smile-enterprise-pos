@@ -5,6 +5,7 @@ import { validate } from '../middleware/validate';
 import { createSaleSchema } from '../schemas/sales.schema';
 import { prisma } from '../lib/prisma';
 import { ReceiptPrinterService } from '../hardware/printer.service';
+import { writeAuditLog } from '../utils/audit';
 
 const router = Router();
 const salesService = new SalesService();
@@ -18,6 +19,20 @@ router.post('/', authenticate, validate(createSaleSchema), async (req, res) => {
         };
 
         const sale = await salesService.createSale(saleData);
+
+        writeAuditLog({
+            userId: req.user.id,
+            action: 'SALE_CREATED',
+            entityType: 'SALE',
+            entityId: sale?.id,
+            newValues: {
+                receiptNumber: sale?.receiptNumber,
+                totalAmount: sale?.totalAmount,
+                paymentMethod: req.body.paymentMethod,
+                itemCount: req.body.items?.length,
+            },
+            ipAddress: req.ip,
+        });
 
         res.status(201).json({
             success: true,

@@ -9,6 +9,7 @@ import {
     changePasswordSchema,
     resetPasswordSchema,
 } from '../schemas/user.schema';
+import { writeAuditLog } from '../utils/audit';
 
 const router = Router();
 
@@ -66,6 +67,15 @@ router.post('/', authenticate, authorize('ADMIN'), validate(createUserSchema), a
             role
         });
 
+        writeAuditLog({
+            userId: req.user.id,
+            action: 'USER_CREATED',
+            entityType: 'USER',
+            entityId: user.id,
+            newValues: { email, fullName, role },
+            ipAddress: req.ip,
+        });
+
         res.status(201).json({
             success: true,
             message: 'User created successfully',
@@ -90,6 +100,15 @@ router.put('/:id', authenticate, authorize('ADMIN'), validate(updateUserSchema),
             fullName,
             role,
             isActive
+        });
+
+        writeAuditLog({
+            userId: req.user.id,
+            action: 'USER_UPDATED',
+            entityType: 'USER',
+            entityId: id,
+            newValues: { email, fullName, role, isActive },
+            ipAddress: req.ip,
         });
 
         res.json({
@@ -152,6 +171,14 @@ router.delete('/:id', authenticate, authorize('ADMIN'), async (req, res) => {
 
         const user = await userService.deleteUser(id);
 
+        writeAuditLog({
+            userId: req.user.id,
+            action: 'USER_DEACTIVATED',
+            entityType: 'USER',
+            entityId: id,
+            ipAddress: req.ip,
+        });
+
         res.json({
             success: true,
             message: 'User deleted successfully',
@@ -180,6 +207,14 @@ router.put('/:id/password', authenticate, validate(changePasswordSchema), async 
 
         await userService.changePassword(id, { currentPassword, newPassword });
 
+        writeAuditLog({
+            userId: req.user.id,
+            action: 'PASSWORD_CHANGED',
+            entityType: 'USER',
+            entityId: id,
+            ipAddress: req.ip,
+        });
+
         res.json({
             success: true,
             message: 'Password changed successfully'
@@ -199,6 +234,14 @@ router.post('/:id/reset-password', authenticate, authorize('ADMIN'), validate(re
         const { newPassword } = req.body;
 
         await userService.resetPassword(id, { newPassword });
+
+        writeAuditLog({
+            userId: req.user.id,
+            action: 'PASSWORD_RESET',
+            entityType: 'USER',
+            entityId: id,
+            ipAddress: req.ip,
+        });
 
         res.json({
             success: true,
